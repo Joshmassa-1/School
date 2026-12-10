@@ -1,0 +1,6 @@
+{
+  "name": "Lexicon Ledger",
+  "description": "An archival vocabulary workbook with interactive line-matching tests, spaced-repetition scheduling, scientific retrieval drills, and full Q&A export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

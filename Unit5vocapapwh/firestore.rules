@@ -1,0 +1,246 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'activeDeckId', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'activeDeckId', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && isValidId(data.activeDeckId)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidVocabDeck(data, userId, deckId) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'description', 'cardCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'description', 'cardCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == deckId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && data.description is string
+        && data.description.size() <= 320
+        && data.cardCount is number
+        && data.cardCount >= 0
+        && data.cardCount <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidVocabCard(data, userId, cardId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'deckId', 'question', 'answer', 'partOfSpeech',
+          'hint', 'example', 'stability', 'difficulty', 'repetitions',
+          'lapses', 'correctCount', 'attemptCount', 'avgResponseMs',
+          'lastReviewedAt', 'nextReviewAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'deckId', 'question', 'answer', 'partOfSpeech',
+          'hint', 'example', 'stability', 'difficulty', 'repetitions',
+          'lapses', 'correctCount', 'attemptCount', 'avgResponseMs',
+          'lastReviewedAt', 'nextReviewAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == cardId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.deckId)
+        && data.question is string
+        && data.question.size() >= 1
+        && data.question.size() <= 400
+        && data.answer is string
+        && data.answer.size() >= 1
+        && data.answer.size() <= 600
+        && data.partOfSpeech is string
+        && data.partOfSpeech.size() <= 40
+        && data.hint is string
+        && data.hint.size() <= 240
+        && data.example is string
+        && data.example.size() <= 400
+        && data.stability is number
+        && data.stability >= 0
+        && data.stability <= 36500
+        && data.difficulty is number
+        && data.difficulty >= 0
+        && data.difficulty <= 1
+        && data.repetitions is number
+        && data.repetitions >= 0
+        && data.repetitions <= 100000
+        && data.lapses is number
+        && data.lapses >= 0
+        && data.lapses <= 100000
+        && data.correctCount is number
+        && data.correctCount >= 0
+        && data.correctCount <= 100000
+        && data.attemptCount is number
+        && data.attemptCount >= 0
+        && data.attemptCount <= 100000
+        && data.avgResponseMs is number
+        && data.avgResponseMs >= 0
+        && data.avgResponseMs <= 3600000
+        && data.lastReviewedAt is number
+        && data.lastReviewedAt >= 0
+        && data.nextReviewAt is number
+        && data.nextReviewAt >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidMissedCardIds(ids) {
+      return ids is list
+        && ids.size() <= 50
+        && (ids.size() == 0 || (ids[0] is string && ids[0].size() <= 128));
+    }
+
+    function isValidStudySession(data, userId, sessionId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'deckId', 'deckTitle', 'mode',
+          'score', 'total', 'accuracy', 'durationSec', 'missedCardIds', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'deckId', 'deckTitle', 'mode',
+          'score', 'total', 'accuracy', 'durationSec', 'missedCardIds', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.id == sessionId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.deckId)
+        && data.deckTitle is string
+        && data.deckTitle.size() >= 1
+        && data.deckTitle.size() <= 120
+        && data.mode in ['connect_auto', 'connect_test', 'active_recall', 'discrimination', 'cloze']
+        && data.score is number
+        && data.score >= 0
+        && data.total is number
+        && data.total >= 1
+        && data.total <= 5000
+        && data.score <= data.total
+        && data.accuracy is number
+        && data.accuracy >= 0
+        && data.accuracy <= 100
+        && data.durationSec is number
+        && data.durationSec >= 0
+        && data.durationSec <= 86400
+        && isValidMissedCardIds(data.missedCardIds)
+        && data.createdAt == request.time;
+    }
+
+    function deckExists(userId, deckId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/decks/$(deckId))
+        || existsAfter(/databases/$(database)/documents/users/$(userId)/decks/$(deckId));
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId);
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeDeckId', 'updatedAt']);
+      allow delete: if false;
+
+      match /decks/{deckId} {
+        allow get: if isValidId(userId) && isValidId(deckId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(deckId)
+          && isOwner(userId)
+          && isValidVocabDeck(incoming(), userId, deckId)
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(deckId)
+          && isOwner(userId)
+          && isValidVocabDeck(incoming(), userId, deckId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['cardCount', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(deckId) && isOwner(userId);
+      }
+
+      match /cards/{cardId} {
+        allow get: if isValidId(userId) && isValidId(cardId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(cardId)
+          && isOwner(userId)
+          && isValidVocabCard(incoming(), userId, cardId)
+          && incoming().createdAt == request.time
+          && deckExists(userId, incoming().deckId);
+        allow update: if isValidId(userId)
+          && isValidId(cardId)
+          && isOwner(userId)
+          && isValidVocabCard(incoming(), userId, cardId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().deckId == existing().deckId
+          && incoming().createdAt == existing().createdAt
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'question', 'answer', 'partOfSpeech', 'hint', 'example', 'updatedAt'
+            ])
+            || incoming().diff(existing()).affectedKeys().hasOnly([
+              'stability', 'difficulty', 'repetitions', 'lapses',
+              'correctCount', 'attemptCount', 'avgResponseMs',
+              'lastReviewedAt', 'nextReviewAt', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(cardId) && isOwner(userId);
+      }
+
+      match /sessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidStudySession(incoming(), userId, sessionId)
+          && deckExists(userId, incoming().deckId);
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+      }
+    }
+  }
+}
